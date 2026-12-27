@@ -1,4 +1,4 @@
-.PHONY: setup lint format test
+.PHONY: setup download lint format test
 
 PYTHON := .venv/bin/python
 
@@ -6,6 +6,10 @@ PYTHON := .venv/bin/python
 setup:
 	python3.11 -m venv .venv
 	$(PYTHON) -m pip install -r requirements.txt
+
+# Download the raw data (slow the first time: the API limits requests)
+download:
+	$(PYTHON) -m src.download
 
 # Check code style without changing files
 lint:
