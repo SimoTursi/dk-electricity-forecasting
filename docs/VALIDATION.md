@@ -21,7 +21,43 @@ Data after 2026-12-08 was still provisional on 2026-12-27, so it is not scored.
 
 ## Baseline
 Seasonal naive: same Danish clock hour, seven days earlier. Validation results are in
-`reports/baseline_validation.csv`, created by `make evaluate`.
+`reports/validation_models.csv`, created by `make evaluate`.
+
+## LightGBM
+Decision trees trained again at the start of each month, on all the data known by then.
+
+- **Inputs**: hour, weekday, day of year, Danish holidays, consumption 48, 72, 168 and 336
+  hours earlier, and the average level of the last known day and week.
+- **Target**: distance from the average of the last known week. Trees cannot predict values
+  above those seen in training, and consumption is growing.
+
+Validation MAE is 79.9 MWh, against 105.6 for the baseline (24% lower).
+To check the design, one choice was changed at a time:
+
+| Version | MAE (MWh) |
+|---|---|
+| Chosen model | 79.9 |
+| Without holiday inputs | 81.4 |
+| Predicting consumption directly | 81.3 |
+| Squared error instead of absolute error | 79.5 |
+
+The last difference is too small to justify a change, so the original choice was kept.
+
+## Prophet
+Trend plus yearly, weekly and daily rhythms and Danish holidays, trained again at the start
+of each month.
+
+- **Daily rhythm**: four versions, for working days and weekends in cold and warm months.
+- **Level correction**: Prophet does not look at recent values between two trainings, so each
+  forecast is shifted by its average error over the last known week.
+
+| Version | MAE (MWh) |
+|---|---|
+| Chosen model | 85.2 |
+| One daily rhythm for all days | 93.8 |
+| One daily rhythm, no level correction | 122.6 |
+
+Without the level correction, Prophet is worse than the baseline (105.6).
 
 ## Metrics
 - **MAE**: average error in MWh, ignoring its sign.
