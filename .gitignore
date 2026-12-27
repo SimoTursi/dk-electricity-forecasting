@@ -1,0 +1,19 @@
+# Private assistant files
+CLAUDE.md
+.claude/
+
+# Data (re-created by the pipeline)
+data/raw/
+data/processed/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Secrets and system files
+.env
+.DS_Store
