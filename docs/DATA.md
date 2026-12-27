@@ -33,11 +33,15 @@ Day-ahead, Elspot and imbalance prices are excluded from this licence. We do not
    available on the day of a live forecast. Backtest errors may therefore be optimistic.
 2. **Revision delay.** Documented as 8-10 days. On the check date, DK2 values were still
    `Initial` from 2026-12-08 23:00 UTC onwards, about 19 days.
-3. **The latest hour may be incomplete.** At the check, the last hour was 1526 MWh after
-   2123 MWh the hour before. To investigate in step 3.
-4. **Method change.** Energinet calculates values differently from 2026-09-01.
-   Check for a jump in the series.
+3. **The latest hour can be incomplete.** Confirmed: 2026-12-27 13:00 UTC was first published
+   as 1526 MWh, then corrected to 2028 MWh. The cleaning step drops the newest hour when it
+   is `Initial`.
+4. **Method change.** Energinet calculates values differently from 2026-09-01. Growth over the
+   previous year was 5-7% both in June-August and in September-November, so no obvious jump
+   is visible.
 5. **Rate limits.** Too many requests return HTTP 429 with a waiting time.
+6. **Irregular recent values.** From about 2026-12-20 the `Initial` values lose part of their
+   daily rhythm. The cause is unknown. Models should be scored on revised values only.
 
 ## Forecast time
 The forecast for day D is issued at 10:00 Danish time on day D-1. At that moment most of

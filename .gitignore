@@ -2,6 +2,9 @@
 CLAUDE.md
 .claude/
 
+# Personal practice files
+exercises/
+
 # Data (re-created by the pipeline)
 data/raw/
 data/processed/
@@ -17,3 +20,6 @@ __pycache__/
 # Secrets and system files
 .env
 .DS_Store
+
+
+

@@ -1,6 +1,9 @@
-.PHONY: setup download lint format test
+.PHONY: all setup download clean-data eda evaluate lint format test
 
 PYTHON := .venv/bin/python
+
+# Run the whole project, after `make setup`
+all: download clean-data eda evaluate test
 
 # Create the virtual environment and install the pinned libraries
 setup:
@@ -10,6 +13,18 @@ setup:
 # Download the raw data (slow the first time: the API limits requests)
 download:
 	$(PYTHON) -m src.download
+
+# Build the clean DuckDB table from the raw data
+clean-data:
+	$(PYTHON) -m src.clean
+
+# Run the exploration notebook and save its results inside it
+eda:
+	.venv/bin/jupyter-execute --inplace notebooks/01_eda.ipynb
+
+# Score the models on the validation period
+evaluate:
+	$(PYTHON) -m src.evaluate
 
 # Check code style without changing files
 lint:
