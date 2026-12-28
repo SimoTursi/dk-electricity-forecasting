@@ -1,9 +1,9 @@
-.PHONY: all setup download clean-data evaluate notebooks lint format test
+.PHONY: all setup download clean-data evaluate final-test notebooks lint format test
 
 PYTHON := .venv/bin/python
 
 # Run the whole project, after `make setup`
-all: download clean-data evaluate notebooks test
+all: download clean-data evaluate final-test notebooks test
 
 # Create the virtual environment and install the pinned libraries
 setup:
@@ -27,6 +27,10 @@ notebooks:
 # Score the models on the validation period
 evaluate:
 	$(PYTHON) -m src.evaluate
+
+# Score the final model on the final test period (the model must not change after this)
+final-test:
+	$(PYTHON) -m src.final_test
 
 # Check code style without changing files
 lint:

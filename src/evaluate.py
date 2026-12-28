@@ -57,19 +57,29 @@ def new_forecaster(name: str) -> Model:
     return seasonal_naive
 
 
-def forecast_month(name: str, month: pd.Period) -> pd.DataFrame:
+def split_by_month(period: tuple[str, str]) -> list[tuple[str, str]]:
+    """Cut a period into months. The first and the last can be incomplete."""
+    first, last = pd.Timestamp(period[0]), pd.Timestamp(period[1])
+    return [
+        (f"{max(month.start_time, first):%F}", f"{min(month.end_time, last):%F}")
+        for month in pd.period_range(first, last, freq="M")
+    ]
+
+
+def forecast_month(name: str, period: tuple[str, str]) -> pd.DataFrame:
     """Walk forward through one month, starting from an untrained model."""
-    period = (f"{month.start_time:%F}", f"{month.end_time:%F}")
     return walk_forward(new_forecaster(name), load_consumption(), period)
 
 
-def forecast_period(name: str, pool: ProcessPoolExecutor) -> pd.DataFrame:
-    """Forecast the validation period, several months at a time.
+def forecast_period(
+    name: str, pool: ProcessPoolExecutor, period: tuple[str, str] = VALIDATION_PERIOD
+) -> pd.DataFrame:
+    """Forecast a period, several months at a time.
 
     Models are trained again every month anyway, so running the months separately
     gives the same result, only faster.
     """
-    months = pd.period_range(*VALIDATION_PERIOD, freq="M")
+    months = split_by_month(period)
     return pd.concat(pool.map(forecast_month, [name] * len(months), months))
 
 

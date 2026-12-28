@@ -113,6 +113,27 @@ Prophet is not a candidate for the final forecast: it has the highest error of t
 models without weather, and adding it to the average of the other two does not lower the
 error. Its code, tests and results stay in the project as part of the comparison.
 
+## Final test
+Run on 2026-12-28 with `make final-test`, after the model was fixed. Period: 2026-09-01 to
+2026-12-08, 99 days that were not used to choose the model.
+
+| | MAE (MWh) | % of mean load | Bias (MWh) |
+|---|---|---|---|
+| Baseline | 108.2 | 5.9 | -32.8 |
+| Final model | 62.5 | 3.4 | -19.8 |
+
+- The error is 42% lower than the baseline. The daily difference is 46 MWh (95% range 33 to
+  58), and the model is better on 82% of days.
+- 82% of hours are within 100 MWh.
+- **Compared with the same dates of 2025** (validation), the error is higher: 62.5 against
+  52.3 MWh. The baseline error is higher too, 108.2 against 85.7.
+- **Peaks remain the weak point:** the highest hour of the day is 92 MWh too low on average.
+- The period covers autumn only. It says nothing about January and February, the hardest
+  months in validation.
+- These values are `Preliminary`: a later download may change the results slightly.
+
+The model must not be changed because of these results.
+
 ## Metrics
 - **MAE**: average error in MWh, ignoring its sign.
 - **MAPE**: average error as a percentage of the actual value of each hour.
@@ -127,4 +148,4 @@ error. Its code, tests and results stay in the project as part of the comparison
 - One point, Copenhagen, stands for the weather of the whole of DK2.
 - The final test covers only September to early December, not a full year.
 - The exploration included monthly averages of the final test period, to check a method change.
-  No model has been scored on it.
+  No model was scored on it before the final test.
