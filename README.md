@@ -5,10 +5,10 @@ Tested on 99 next-day forecasts, for days that were not used to choose the model
 **62.5 MWh on average, or 3.4% of demand**. That is **42% less** than the simple rule "same hour as
 last week".
 
-![Dashboard: forecast and actual demand on 11 October 2026, and the error on all 99 test days](docs/images/dashboard.png)
+![Live tab: forecast for 29 December 2026, about 41.9 GWh, and the error of the days before, marked as not live](docs/images/dashboard_live.png)
 
-*The "test results" tab of the dashboard, on 11 October 2026: the test day with the error closest to
-the average.*
+*The dashboard on 28 December 2026, when the first live forecast was saved. The grey bars were replayed
+later and are not live.*
 
 ## The business problem
 *New to the topic? Read the [one-page summary](docs/SUMMARY.md), written without technical terms.*
@@ -32,14 +32,16 @@ shows:
 ### The dashboard
 It has three tabs, so that live forecasts and test results are never confused.
 
-**1. Live:** the forecast for tomorrow, and the record of the daily forecasts. The grey bars were
-replayed later and are not live ([why](#the-daily-automatic-forecast)).
+**1. Live:** the forecast for tomorrow, and the record of the daily forecasts, in the image at the top
+of this page. The grey bars were replayed later and are not live
+([why](#the-daily-automatic-forecast)).
 
-![Live tab: forecast for 29 December 2026, about 41.9 GWh, and the error of the days before, marked as not live](docs/images/dashboard_live.png)
+**2. Why trust it:** the results on the 99 test days.
 
-*The live tab on 28 December 2026, when the first forecast was saved.*
+![Dashboard: forecast and actual demand on 11 October 2026, and the error on all 99 test days](docs/images/dashboard.png)
 
-**2. Why trust it:** the results on the 99 test days, in the image at the top of this page.
+*The "test results" tab of the dashboard, on 11 October 2026: the test day with the error closest to
+the average.*
 
 **3. How it works and limits:** how to read the page, the method, and when not to rely on it.
 
