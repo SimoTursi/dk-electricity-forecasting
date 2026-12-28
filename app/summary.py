@@ -8,6 +8,7 @@ import pandas as pd
 
 TIMEZONE = "Europe/Copenhagen"
 DATA_PATH = Path(__file__).parents[1] / "reports" / "final_test_hourly.csv"
+LIVE_DIR = Path(__file__).parents[1] / "data" / "live"
 NEXT_DAY_PATH = Path(__file__).parents[1] / "data" / "processed" / "next_day.json"
 
 
@@ -30,14 +31,67 @@ def load_hours(path: Path = DATA_PATH) -> pd.DataFrame:
     return hours
 
 
-def load_next_day(path: Path = NEXT_DAY_PATH) -> tuple[pd.DataFrame, dict] | None:
-    """Load the last forecast made by `make forecast`, if there is one."""
-    if not path.exists():
+def load_live(folder: Path | None = None) -> tuple[pd.DataFrame, pd.DataFrame] | None:
+    """Load the forecasts saved every day by GitHub Actions, and their scores."""
+    folder = folder or LIVE_DIR
+    if not (folder / "forecasts.csv").exists():
         return None
-    details = json.loads(path.read_text())
-    hours = pd.DataFrame(details.pop("hours"))
-    hours["time_utc"] = pd.to_datetime(hours["time_utc"], utc=True)
-    return add_clock(hours), details
+    forecasts = pd.read_csv(folder / "forecasts.csv", parse_dates=["time_utc"])
+    return forecasts, pd.read_csv(folder / "scores.csv", parse_dates=["day"])
+
+
+def load_next_day(
+    forecasts: pd.DataFrame | None, path: Path | None = None
+) -> tuple[pd.DataFrame, dict] | None:
+    """Return the newest forecast: from the daily log, or from `make forecast`."""
+    found = []
+    path = path or NEXT_DAY_PATH
+    if path.exists():
+        details = json.loads(path.read_text())
+        hours = pd.DataFrame(details.pop("hours"))
+        hours["time_utc"] = pd.to_datetime(hours["time_utc"], utc=True)
+        found.append((hours, details))
+    if forecasts is not None:
+        hours = forecasts[forecasts["day"] == forecasts["day"].max()]
+        columns = ["day", "created_at", "level_ratio", "unusual_data"]
+        details = hours[columns].iloc[0].to_dict()
+        found.append((hours[["time_utc", "forecast", "baseline"]], details))
+    if not found:
+        return None
+    # For the same day, the last one wins: the saved log cannot be changed afterwards
+    hours, details = max(reversed(found), key=lambda item: item[1]["day"])
+    return add_clock(hours.reset_index(drop=True)), details
+
+
+def describe_live(forecasts: pd.DataFrame, scores: pd.DataFrame) -> dict[str, str]:
+    """Describe how the daily forecasts are doing, without mixing in provisional days."""
+    saved = forecasts["day"].nunique()
+    start = pd.Timestamp(forecasts["day"].min())
+    since = f"{start.day} {start:%B %Y}"
+    revised = scores[scores["status"] == "revised"]
+    waiting = len(scores) - len(revised)
+    if len(revised):
+        error, baseline = revised[["model_error", "baseline_error"]].mean()
+        share = error / revised["mean_load"].mean()
+        headline = (
+            f"Off by {error:.1f} MWh an hour, {share:.1%} of demand, "
+            f"over {count(len(revised), 'day')}."
+        )
+        detail = f"Copying the week before was off by {baseline:.1f}."
+    else:
+        headline = f"{count(saved, 'forecast')} saved, no final result yet."
+        detail = "Demand figures take about three weeks to be revised."
+    if waiting:
+        detail += f" {count(waiting, 'day')} compared with provisional demand so far."
+    late = int((~scores["before_bids_close"].astype(bool)).sum())
+    if late:
+        detail += f" {count(late, 'forecast')} came after bids closed at 12:00."
+    return {"since": since, "headline": headline, "detail": detail}
+
+
+def count(number: int, name: str) -> str:
+    """Write a number with its noun: 1 day, 2 days."""
+    return f"{number} {name}" + ("" if number == 1 else "s")
 
 
 def describe_next_day(

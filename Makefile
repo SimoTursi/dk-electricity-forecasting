@@ -1,4 +1,4 @@
-.PHONY: all setup download clean-data evaluate final-test notebooks figures forecast daily app lint format test
+.PHONY: all setup download clean-data evaluate final-test notebooks figures forecast daily live-log app lint format test
 
 PYTHON := .venv/bin/python
 
@@ -44,8 +44,15 @@ forecast: download clean-data
 daily: download clean-data
 	$(PYTHON) -m src.daily
 
-# Open the app in the browser
+# Copy the forecasts saved by GitHub Actions into data/live, for the app
+live-log:
+	git fetch --quiet origin forecast-log
+	mkdir -p data/live
+	git archive origin/forecast-log | tar -x -C data/live
+
+# Open the app in the browser. Without internet it uses the last copy of the log
 app:
+	-$(MAKE) live-log
 	$(PYTHON) -m streamlit run app/streamlit_app.py --server.address localhost
 
 # Check code style without changing files

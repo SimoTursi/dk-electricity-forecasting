@@ -20,11 +20,12 @@ available in the morning?**
 
 ## The solution
 A forecast for every hour of tomorrow, using what is known at 10:00, two hours before bids close.
-For now it is started by hand with one command; a
-[daily automatic run](#next-a-daily-automatic-forecast) is the next step. A dashboard shows:
+A [scheduled job](#the-daily-automatic-forecast) makes it every day, without manual work. A dashboard
+shows:
 - how much electricity Eastern Denmark is expected to use, hour by hour, and when the peak comes;
 - how far the forecast is usually from the real value;
-- a warning when the latest demand data looks wrong.
+- a warning when the latest demand data looks wrong;
+- how the saved daily forecasts compare with the actual demand, once it is published.
 
 ## The results
 
@@ -65,7 +66,8 @@ flowchart LR
     C --> D[Python and pandas<br/>model inputs]
     B[Open-Meteo API<br/>weather forecasts] --> D
     D --> E[LightGBM<br/>24-hour forecast]
-    E --> F[Streamlit<br/>dashboard]
+    E --> G[Forecast log<br/>saved daily by GitHub Actions]
+    G --> F[Streamlit<br/>dashboard]
 ```
 
 | Step | Tools | Code |
@@ -76,6 +78,7 @@ flowchart LR
 | Models | LightGBM, SARIMA (statsmodels), Prophet | [LightGBM](src/lightgbm_model.py), [SARIMA](src/sarima_model.py), [Prophet](src/prophet_model.py) |
 | Validation and final test | pandas | [validation.py](src/validation.py), [final_test.py](src/final_test.py) |
 | Analysis | Jupyter, matplotlib | [exploration](notebooks/01_eda.ipynb), [comparison](notebooks/02_models.ipynb), [errors](notebooks/03_error_analysis.ipynb) |
+| Daily automation | GitHub Actions | [workflow](.github/workflows/daily-forecast.yml), [daily.py](src/daily.py) |
 | Dashboard | Streamlit, Altair | [app](app/streamlit_app.py) |
 | Quality | pytest, ruff, Makefile | [tests](tests), [Makefile](Makefile) |
 
@@ -121,27 +124,33 @@ flowchart LR
 ## Status and next steps
 *Summary of the [project plan](docs/PLAN.md).*
 
-- **Done:** data, baseline, model comparison, error analysis, final test, dashboard, and a forecast
-  for tomorrow started by hand.
-- **Next:** a daily automatic forecast, described below.
+- **Done:** data, baseline, model comparison, error analysis, final test, dashboard, and the daily
+  automatic forecast.
+- **Next:** report the accuracy of the daily forecasts, when enough days have revised demand data.
 - **Idea, not tested:** forecast a high and a low value as well, to handle the peaks better.
 
-### Next: a daily automatic forecast
-*Planned, not built yet.* A scheduled GitHub Actions job will run every day, without manual work:
+### The daily automatic forecast
+A GitHub Actions job is scheduled every day after 10:00 Danish time. It:
 
-1. download the new demand and weather data, and check them;
-2. forecast the next day and save the result before the actual demand is known;
-3. compare earlier forecasts with the actual demand once it is published;
-4. update the dashboard, and report a failure instead of showing an old forecast as new.
+1. downloads the new demand and weather data, and checks them;
+2. forecasts the next day and saves the result before the actual demand is known;
+3. compares earlier forecasts with the actual demand once it is published.
 
-The final test replays the past. This job will measure the accuracy of real forecasts, day after day.
+The forecasts are kept in a separate branch,
+[`forecast-log`](https://github.com/SimoTursi/dk-electricity-forecasting/tree/forecast-log), and are
+never changed afterwards. If data is missing the run fails visibly, and the dashboard does not show
+an old forecast as tomorrow's.
+
+**No live accuracy yet.** The first forecast was saved on 28 December 2026, in a run started by hand
+to try the job. Demand values are revised after about three weeks, and only revised days will count.
+The 3.4% above comes from the final test, which replays the past.
 
 ## Run it
 Requires Python 3.11.
 
 ```bash
 make setup     # create the environment
-make app       # open the dashboard with the saved test results
+make app       # copy the latest saved forecasts and open the dashboard
 make forecast  # download new data and forecast tomorrow, after 10:00 Danish time
 make all       # rebuild everything: data, models, final test, notebooks
 ```

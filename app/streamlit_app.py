@@ -5,13 +5,14 @@ Run with: make app
 
 import pandas as pd
 import streamlit as st
-from charts import day_chart, error_chart, next_day_chart
+from charts import day_chart, error_chart, live_chart, next_day_chart
 from summary import (
-    NEXT_DAY_PATH,
     TIMEZONE,
     describe_day,
+    describe_live,
     describe_next_day,
     load_hours,
+    load_live,
     load_next_day,
     summarise_days,
 )
@@ -28,12 +29,6 @@ def load():
     return hours, summarise_days(hours)
 
 
-@st.cache_data
-def load_forecast(file_version: float | None):
-    """Read the forecast again only when its file changes."""
-    return load_next_day()
-
-
 def open_clicked_day() -> None:
     """Show the day whose bar was clicked."""
     picked = st.session_state["errors"]["selection"].get("pick", [])
@@ -43,9 +38,9 @@ def open_clicked_day() -> None:
 
 
 hours, days = load()
-next_day = load_forecast(
-    NEXT_DAY_PATH.stat().st_mtime if NEXT_DAY_PATH.exists() else None
-)
+# Small files that change every day: read at every run, without a cache
+live = load_live()
+next_day = load_next_day(live[0] if live else None)
 first_day, last_day = days.index[0], days.index[-1]
 st.session_state.setdefault("day", last_day)
 
@@ -88,6 +83,32 @@ with st.container(border=True, key="tomorrow"):
         st.write(
             "There is no forecast yet. Run `make forecast`, then reload this page."
         )
+
+if live:
+    forecasts, scores = live
+    text = describe_live(forecasts, scores)
+    with st.container(border=True, key="live"):
+        words, chart = st.columns(TEXT_AND_CHART, gap="large")
+        with words:
+            st.header("Daily forecasts so far")
+            st.subheader(text["headline"])
+            st.write(text["detail"])
+        with chart:
+            st.write(
+                "A new forecast is saved every day, before the actual demand is known, "
+                f"and never changed. The first one was for {text['since']}."
+            )
+            if len(scores):
+                st.altair_chart(
+                    live_chart(scores),
+                    theme=None,
+                    width="stretch",
+                    alt=f"Error of each daily forecast. {text['headline']}",
+                )
+                st.caption(
+                    "Bars: forecast. Pale bars: demand is still provisional. "
+                    "Grey marks: same day of the week before."
+                )
 
 model_error = hours["model_error"].mean()
 baseline_error = hours["baseline_error"].mean()

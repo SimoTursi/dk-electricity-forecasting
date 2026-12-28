@@ -184,3 +184,48 @@ def error_chart(days: pd.DataFrame, chosen: str) -> alt.LayerChart:
         .add_params(pick)
     )
     return style(alt.layer(bars, ticks, columns).properties(height=ERROR_HEIGHT))
+
+
+def live_chart(scores: pd.DataFrame) -> alt.LayerChart:
+    """Draw the error of each live forecast. Provisional days are pale."""
+    table = scores.assign(
+        label=scores["day"].dt.strftime("%-d %b %y"),
+        full=scores["day"].dt.strftime("%a %-d %B %Y"),
+        in_time=scores["before_bids_close"].map({True: "yes", False: "no"}),
+    )
+    # Leave room for at least two weeks, or the first bars would fill the whole width
+    slots = pd.date_range(
+        scores["day"].min(),
+        max(scores["day"].max(), scores["day"].min() + pd.Timedelta(days=13)),
+    )
+    labels = slots.strftime("%-d %b %y").tolist()
+    x = alt.X(
+        "label:O",
+        scale=alt.Scale(domain=labels, paddingInner=0.25),
+        axis=alt.Axis(title=None, labelAngle=0, labelOverlap=True),
+    )
+    tooltip = [
+        alt.Tooltip("full:N", title="Day"),
+        alt.Tooltip("model_error:Q", title="Forecast error", format=".0f"),
+        alt.Tooltip("baseline_error:Q", title="Week-before error", format=".0f"),
+        alt.Tooltip("status:N", title="Actual demand"),
+        alt.Tooltip("in_time:N", title="Made before 12:00"),
+    ]
+    bars = (
+        alt.Chart(table)
+        .mark_bar(color=PETROL, stroke=PETROL)
+        .encode(
+            x=x,
+            y=alt.Y("model_error:Q", title="Average error, MWh"),
+            fillOpacity=alt.condition(
+                alt.datum.status == "revised", alt.value(1), alt.value(0.2)
+            ),
+            tooltip=tooltip,
+        )
+    )
+    ticks = (
+        alt.Chart(table)
+        .mark_tick(color=GREY, thickness=2)
+        .encode(x=x, y="baseline_error:Q", tooltip=tooltip)
+    )
+    return style(alt.layer(bars, ticks).properties(height=ERROR_HEIGHT))

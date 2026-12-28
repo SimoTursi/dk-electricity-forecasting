@@ -8,6 +8,7 @@ exercises/
 # Data (re-created by the pipeline)
 data/raw/
 data/processed/
+data/live/
 log/
 
 # Python

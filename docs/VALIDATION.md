@@ -146,6 +146,16 @@ give the same numbers.
   about 1,265 MWh in the same week of the three previous years. The values are provisional and
   may be wrong. They are not corrected by hand: the forecast is shown with a warning.
 
+### Daily log
+A scheduled GitHub Actions job runs the same steps every day (`make daily`) and saves the forecast in
+the branch `forecast-log`. Saved forecasts are never changed.
+
+- A day is scored when its actual demand is published. The score is `provisional` until Energinet
+  revises the values, then `revised`. The live accuracy uses revised days only.
+- Forecasts made after 12:00, when bids close, stay in the average and are marked.
+- On 2026-12-28 the log had one forecast, for 29 December, and no scored day. That run was started by
+  hand and finished after 12:00.
+
 ## Metrics
 - **MAE**: average error in MWh, ignoring its sign.
 - **MAPE**: average error as a percentage of the actual value of each hour.
