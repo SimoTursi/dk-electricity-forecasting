@@ -10,6 +10,8 @@ last week".
 *The dashboard on 11 October 2026, the test day with the error closest to the average.*
 
 ## The business problem
+*New to the topic? Read the [one-page summary](docs/SUMMARY.md), written without technical terms.*
+
 Electricity must be produced at the moment it is used. Companies that buy and sell it have to
 decide one day ahead: bids for the next day close at
 [12:00 on the Nordic day-ahead market](https://support.nordpoolgroup.com/support/solutions/articles/8000077444-about-the-day-ahead-auction-in-nordics-baltics).

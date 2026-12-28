@@ -21,7 +21,7 @@ forecast than the simple rule "same hour as last week"?
 | 4. Baseline and validation | [Validation note](VALIDATION.md) | Done |
 | 5. Model comparison | [Notebook](../notebooks/02_models.ipynb) | Done |
 | 6. Error analysis and final test | [Error report](ERROR_ANALYSIS.md) | Done |
-| 7. Dashboard and README | [App](../app/streamlit_app.py), [README](../README.md) | Done |
+| 7. Dashboard and README | [App](../app/streamlit_app.py), [README](../README.md), [one-page summary](SUMMARY.md) | Done |
 | 8. Daily automatic forecast | [Scheduled job](../.github/workflows/daily-forecast.yml), [daily.py](../src/daily.py), and a dashboard section comparing saved forecasts and actual demand | Running since 28 December 2026, live accuracy not available yet |
 
 ## How step 8 works

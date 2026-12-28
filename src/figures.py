@@ -1,4 +1,6 @@
-"""Draw the README charts from the saved results, so they always match the numbers.
+"""Draw the charts of the README and the summary from the saved results.
+
+This way they always match the numbers.
 
 Run with: make figures (after `make evaluate`)
 """
@@ -140,10 +142,35 @@ def wind_effect() -> plt.Figure:
     return fig
 
 
+def typical_day() -> plt.Figure:
+    """Forecast and actual demand on the test day with the error closest to the average."""
+    hours = pd.read_csv(REPORT_DIR / "final_test_hourly.csv", parse_dates=["time_utc"])
+    clock = hours["time_utc"].dt.tz_convert(TIMEZONE)
+    error = (hours["forecast"] - hours["actual"]).abs()
+    by_day = error.groupby(clock.dt.date).mean()
+    chosen = (by_day - error.mean()).abs().idxmin()
+    day = hours[clock.dt.date == chosen].reset_index(drop=True)
+
+    fig, ax = plt.subplots(figsize=(9, 4.2))
+    for column, label, style in (
+        ("baseline", "Same day, one week before", {"color": GREY, "linestyle": "--"}),
+        ("actual", "Actual use", {"color": INK}),
+        ("forecast", "Forecast", {"color": PETROL}),
+    ):
+        ax.plot(day.index, day[column], label=label, linewidth=2.5, **style)
+    ax.set_xticks(range(0, 24, 3), [f"{hour:02d}:00" for hour in range(0, 24, 3)])
+    ax.grid(axis="y")
+    ax.yaxis.set_major_formatter("{x:,.0f}")
+    ax.set_ylabel("MWh in each hour")
+    ax.set_title(f"Electricity use in Eastern Denmark, {chosen.day} {chosen:%B %Y}")
+    ax.legend(frameon=False, loc="upper left")
+    return fig
+
+
 def main() -> None:
     set_style()
     IMAGE_DIR.mkdir(parents=True, exist_ok=True)
-    for draw in (model_comparison, error_by_month, wind_effect):
+    for draw in (model_comparison, error_by_month, wind_effect, typical_day):
         path = IMAGE_DIR / f"{draw.__name__}.png"
         draw().savefig(path)
         print(f"Saved {path}")
