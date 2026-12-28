@@ -77,6 +77,10 @@ Validation MAE is 79.3 MWh. The design was chosen on a few months, not on the fu
 See `notebooks/02_models.ipynb`. LightGBM and SARIMA are tied, and the simple average of the
 two has the lowest validation error (75.0 MWh).
 
+Prophet is not a candidate for the final forecast: it has the highest error of the three
+models, and adding it to the average does not lower the error (still 75.0 MWh). Its code,
+tests and results stay in the project as part of the comparison.
+
 ## Metrics
 - **MAE**: average error in MWh, ignoring its sign.
 - **MAPE**: average error as a percentage of the actual value of each hour.
