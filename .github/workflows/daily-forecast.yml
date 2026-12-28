@@ -1,0 +1,90 @@
+# Forecast tomorrow's demand every day and save it in the branch `forecast-log`.
+name: Daily forecast
+
+on:
+  schedule:
+    # Times are in UTC. GitHub can start late or skip a run, so there are several attempts:
+    # the first one after 10:00 Danish time saves the forecast, the others stop at once.
+    - cron: "7 8 * * *" # 10:07 in summer. In winter it is 09:07: too early, it stops
+    - cron: "7 9 * * *" # 10:07 in winter
+    - cron: "37 9 * * *"
+    - cron: "37 11 * * *"
+    - cron: "37 15 * * *"
+  workflow_dispatch: # adds a button to start it by hand
+
+permissions:
+  contents: write # needed to save the log
+
+concurrency:
+  group: daily-forecast # never two runs at the same time
+
+jobs:
+  forecast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Open the log branch
+        run: |
+          status=0
+          git ls-remote --exit-code --heads origin forecast-log || status=$?
+          if [ "$status" -eq 0 ]; then
+            git fetch --depth 1 origin forecast-log
+            git worktree add -B forecast-log log FETCH_HEAD
+          elif [ "$status" -eq 2 ]; then # 2 means that the branch does not exist yet
+            git worktree add --orphan -b forecast-log log
+          else
+            exit "$status"
+          fi
+
+      - name: Is there something to do?
+        id: check
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          from datetime import datetime, timedelta
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          now = datetime.now(ZoneInfo("Europe/Copenhagen"))
+          tomorrow = (now.date() + timedelta(days=1)).isoformat()
+          log = Path("log/forecasts.csv")
+          saved = log.exists() and f"\n{tomorrow}," in log.read_text()
+          print("run=" + ("true" if now.hour >= 10 and not saved else "false"))
+          EOF
+
+      - uses: actions/setup-python@v7
+        if: steps.check.outputs.run == 'true'
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install the pinned libraries
+        if: steps.check.outputs.run == 'true'
+        run: pip install -r requirements.txt
+
+      # Past years do not change: keep them, because Energinet limits the requests
+      - uses: actions/cache@v6
+        if: steps.check.outputs.run == 'true'
+        with:
+          path: data/raw
+          key: raw-data-${{ github.run_id }}
+          restore-keys: raw-data-
+
+      - name: Download, check, forecast and score
+        if: steps.check.outputs.run == 'true'
+        run: make daily PYTHON=python
+
+      - name: Save the log
+        if: steps.check.outputs.run == 'true'
+        working-directory: log
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          if git diff --cached --quiet; then
+            echo "Nothing new to save"
+          else
+            git commit -m "Update the forecast log"
+            git push origin forecast-log
+          fi

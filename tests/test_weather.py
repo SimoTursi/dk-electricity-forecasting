@@ -66,6 +66,15 @@ def test_request_uses_the_48_hour_forecast_and_stops_at_tomorrow():
         assert first_year["start_date"] == "2024-02-05"
 
 
+def test_next_year_is_downloaded_on_the_last_day_of_the_year():
+    """On 31 December, the hours of 1 January are needed."""
+    assert max(weather.years_to_download(date(2026, 12, 30))) == 2026
+    last_day = date(2026, 12, 31)
+    assert max(weather.years_to_download(last_day)) == 2027
+    params = weather.build_params("wind", 2027, last_day)
+    assert (params["start_date"], params["end_date"]) == ("2027-01-01", "2027-01-01")
+
+
 def test_missing_values_stay_missing():
     series = weather.parse(make_text([1.5, None]), "temperature")
     assert series.iloc[0] == 1.5

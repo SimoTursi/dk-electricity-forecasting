@@ -65,41 +65,49 @@ def forecast_day(
     return table
 
 
-def main() -> None:
-    now = pd.Timestamp.now(tz=TIMEZONE)
-    day = pd.Timestamp((now + pd.DateOffset(days=1)).date())
-    consumption = load_consumption()
-    try:
-        table = forecast_day(day, consumption, load_weather())
-    except ForecastError as error:
-        sys.exit(f"No forecast. {error}")
+def tomorrow(now: pd.Timestamp) -> pd.Timestamp:
+    """Return the day after `now`, in Danish time."""
+    return pd.Timestamp((now.tz_convert(TIMEZONE) + pd.DateOffset(days=1)).date())
 
+
+def make_forecast(now: pd.Timestamp) -> tuple[pd.DataFrame, dict]:
+    """Forecast tomorrow. Return the hourly values, and when and from what they were made."""
+    day = tomorrow(now)
+    consumption = load_consumption()
+    table = forecast_day(day, consumption, load_weather()).round(1)
     cut = last_known_hour(day)
     ratio = level_ratio(consumption.loc[:cut])
-    result = {
+    details = {
         "day": f"{day:%Y-%m-%d}",
         "created_at": now.isoformat(timespec="minutes"),
         "data_until": cut.isoformat(),
         "level_ratio": round(ratio, 3),
         "unusual_data": not NORMAL_RATIO[0] <= ratio <= NORMAL_RATIO[1],
-        "hours": [
-            {
-                "time_utc": time.isoformat(),
-                "forecast": round(row.forecast, 1),
-                "baseline": round(row.baseline, 1),
-            }
-            for time, row in zip(table.index, table.itertuples(), strict=True)
-        ],
     }
-    OUTPUT_PATH.write_text(json.dumps(result, indent=1))
-    print(
-        f"{day:%A %d %B %Y}: {table['forecast'].sum() / 1000:.1f} GWh -> {OUTPUT_PATH}"
-    )
-    if result["unusual_data"]:
+    return table, details
+
+
+def print_summary(table: pd.DataFrame, details: dict) -> None:
+    """Print the daily total, and a warning if the input data looks wrong."""
+    print(f"{details['day']}: {table['forecast'].sum() / 1000:.1f} GWh")
+    if details["unusual_data"]:
         print(
-            f"Warning: last week is {ratio:.0%} of the same week one year before. "
-            "The provisional data may be wrong, and so may this forecast."
+            f"Warning: last week is {details['level_ratio']:.0%} of the same week one year "
+            "before. The provisional data may be wrong, and so may this forecast."
         )
+
+
+def main() -> None:
+    try:
+        table, details = make_forecast(pd.Timestamp.now(tz=TIMEZONE))
+    except ForecastError as error:
+        sys.exit(f"No forecast. {error}")
+
+    hours = table.rename_axis("time_utc").reset_index()
+    hours["time_utc"] = [time.isoformat() for time in table.index]
+    result = {**details, "hours": hours.to_dict("records")}
+    OUTPUT_PATH.write_text(json.dumps(result, indent=1))
+    print_summary(table, details)
 
 
 if __name__ == "__main__":

@@ -84,11 +84,16 @@ def load_weather(raw_dir: Path = RAW_DIR) -> pd.DataFrame:
     return pd.DataFrame(columns).asfreq("h")
 
 
+def years_to_download(today: date) -> range:
+    """Return the years up to tomorrow: on 31 December that includes the next year."""
+    return range(FIRST_DAY.year, (today + timedelta(days=1)).year + 1)
+
+
 def main() -> None:
     today = datetime.now(UTC).date()
     try:
         for name in VARIABLES:
-            for year in range(FIRST_DAY.year, today.year + 1):
+            for year in years_to_download(today):
                 download_year(name, year, today)
     except DownloadError as error:
         sys.exit(f"Download failed. {error}")

@@ -1,4 +1,4 @@
-.PHONY: all setup download clean-data evaluate final-test notebooks figures forecast app lint format test
+.PHONY: all setup download clean-data evaluate final-test notebooks figures forecast daily app lint format test
 
 PYTHON := .venv/bin/python
 
@@ -39,6 +39,10 @@ figures:
 # Forecast tomorrow with fresh data. Run it after 10:00 Danish time
 forecast: download clean-data
 	$(PYTHON) -m src.forecast
+
+# The daily job: add tomorrow's forecast to the log and score the earlier ones
+daily: download clean-data
+	$(PYTHON) -m src.daily
 
 # Open the app in the browser
 app:
