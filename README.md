@@ -20,6 +20,8 @@ Requires Python 3.11.
 
 ```bash
 make setup
+make forecast  # downloads new data and forecasts tomorrow (after 10:00 Danish time)
+make app       # opens the dashboard
 ```
 
 ## Data

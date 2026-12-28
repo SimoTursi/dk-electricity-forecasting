@@ -134,6 +134,18 @@ Run on 2026-12-28 with `make final-test`, after the model was fixed. Period: 202
 
 The model must not be changed because of these results.
 
+## Live forecast
+`make forecast` predicts tomorrow with the same steps as the final test: training with the data
+known at the start of the month, then values known at 10:00 today. A test checks that both
+give the same numbers.
+
+- It stops if the consumption of the last needed hour or any weather value is missing.
+- It warns if the last week is below 90% or above 130% of the same week one year before. From
+  January 2025 to 19 December 2026 the ratio stayed between 91% and 128%.
+- On 2026-12-28 the ratio was 84%, and one hour was reported at 622 MWh, against a minimum of
+  about 1,265 MWh in the same week of the three previous years. The values are provisional and
+  may be wrong. They are not corrected by hand: the forecast is shown with a warning.
+
 ## Metrics
 - **MAE**: average error in MWh, ignoring its sign.
 - **MAPE**: average error as a percentage of the actual value of each hour.

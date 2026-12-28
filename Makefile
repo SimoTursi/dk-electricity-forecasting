@@ -1,4 +1,4 @@
-.PHONY: all setup download clean-data evaluate final-test notebooks lint format test
+.PHONY: all setup download clean-data evaluate final-test notebooks forecast app lint format test
 
 PYTHON := .venv/bin/python
 
@@ -31,6 +31,14 @@ evaluate:
 # Score the final model on the final test period (the model must not change after this)
 final-test:
 	$(PYTHON) -m src.final_test
+
+# Forecast tomorrow with fresh data. Run it after 10:00 Danish time
+forecast: download clean-data
+	$(PYTHON) -m src.forecast
+
+# Open the app in the browser
+app:
+	$(PYTHON) -m streamlit run app/streamlit_app.py --server.address localhost
 
 # Check code style without changing files
 lint:

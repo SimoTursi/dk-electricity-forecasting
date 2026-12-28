@@ -8,6 +8,8 @@ Run with: python -m src.final_test
 import multiprocessing
 from concurrent.futures import ProcessPoolExecutor
 
+import pandas as pd
+
 from src.evaluate import (
     BASELINE,
     FORECAST_DIR,
@@ -22,6 +24,14 @@ from src.validation import TEST_PERIOD
 FINAL_MODEL = "lightgbm_weather"
 
 
+def hourly_table(results: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Put actual values and both forecasts side by side, for the app."""
+    model = results[FINAL_MODEL]
+    table = model[["actual", "forecast"]].copy()
+    table["baseline"] = results[BASELINE]["forecast"]
+    return table.round(1)
+
+
 def main() -> None:
     context = multiprocessing.get_context("spawn")
     with ProcessPoolExecutor(WORKERS, mp_context=context) as pool:
@@ -33,6 +43,7 @@ def main() -> None:
     REPORT_DIR.mkdir(exist_ok=True)
     for name, forecasts in results.items():
         forecasts.to_csv(FORECAST_DIR / f"test_{name}.csv")
+    hourly_table(results).to_csv(REPORT_DIR / "final_test_hourly.csv")
     overall, by_month = compare(results), compare_by_month(results)
     overall.to_csv(REPORT_DIR / "final_test.csv")
     by_month.to_csv(REPORT_DIR / "final_test_mae_by_month.csv")

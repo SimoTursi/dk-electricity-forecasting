@@ -1,0 +1,26 @@
+[server]
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#007f91"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#eef3f5"
+textColor = "#16273b"
+font = "Schibsted Grotesk"
+headingFont = "Schibsted Grotesk"
+headingFontSizes = ["2.75rem", "1.75rem", "1.25rem"]
+headingFontWeights = [800, 700, 700]
+paddingTop = "1.5rem"
+paddingBottom = "3rem"
+
+[[theme.fontFaces]]
+family = "Schibsted Grotesk"
+url = "app/static/SchibstedGrotesk.ttf"
+weight = "400 900"
