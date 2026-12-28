@@ -89,15 +89,29 @@ day, and difference between that average and the last known week. Temperatures w
 There are no temperature forecasts before 5 February 2024. The last two rows show that this
 gap does not explain the improvement. The three inputs were fixed before seeing the results.
 
+## LightGBM with temperature and wind
+The error analysis showed that forecasts were too low on windy days. Three wind inputs were
+added, built like the temperature ones. The rule was set before seeing the results: keep wind
+only if the 95% range of the improvement excludes zero.
+
+| Version | MAE (MWh) |
+|---|---|
+| Temperature only | 71.3 |
+| + wind of the hour | 67.2 |
+| + all three wind inputs | 65.2 |
+
+The improvement is 6.1 MWh (95% range about 3.6 to 8.5), so wind was kept.
+
 ## Comparison
-See `notebooks/02_models.ipynb`. Without temperature, LightGBM and SARIMA are tied and their
-simple average is better than both (75.0 MWh). With temperature, LightGBM alone reaches
-71.3 MWh and the average with SARIMA 70.1 MWh: the gap is too small to be sure of it, so
-LightGBM with temperature is the candidate for the final forecast.
+See `notebooks/02_models.ipynb`. Without weather, LightGBM and SARIMA are tied and their
+simple average is better than both (75.0 MWh). With temperature and wind, LightGBM alone
+reaches 65.2 MWh, and averaging it with SARIMA does not improve it.
+
+**Final model: LightGBM with temperature and wind.** It is fixed before the final test.
 
 Prophet is not a candidate for the final forecast: it has the highest error of the three
-models, and adding it to the average does not lower the error (still 75.0 MWh). Its code,
-tests and results stay in the project as part of the comparison.
+models without weather, and adding it to the average of the other two does not lower the
+error. Its code, tests and results stay in the project as part of the comparison.
 
 ## Metrics
 - **MAE**: average error in MWh, ignoring its sign.
@@ -110,7 +124,7 @@ tests and results stay in the project as part of the comparison.
   API, on 2026-12-27.
 - Past values are the revised ones. A live forecast would use provisional values, so real
   errors may be larger.
-- One point, Copenhagen, stands for the temperature of the whole of DK2.
+- One point, Copenhagen, stands for the weather of the whole of DK2.
 - The final test covers only September to early December, not a full year.
 - The exploration included monthly averages of the final test period, to check a method change.
   No model has been scored on it.

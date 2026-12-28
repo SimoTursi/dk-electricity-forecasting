@@ -1,4 +1,4 @@
-"""Tests for the temperature forecasts: format, availability and no leakage."""
+"""Tests for the weather forecasts: format, availability and no leakage."""
 
 import json
 from datetime import date
@@ -16,15 +16,18 @@ from src.validation import TIMEZONE, hours_of_day, last_known_hour
 PUBLICATION_MARGIN = pd.Timedelta(hours=8)
 
 
+API_NAME = weather.VARIABLES["temperature"][0]
+
+
 def make_text(values, unit="°C", offset=0):
     times = pd.date_range("2024-12-31 22:00", periods=len(values), freq="h")
     return json.dumps(
         {
             "utc_offset_seconds": offset,
-            "hourly_units": {weather.VARIABLE: unit},
+            "hourly_units": {API_NAME: unit},
             "hourly": {
                 "time": times.strftime("%Y-%m-%dT%H:%M").tolist(),
-                weather.VARIABLE: values,
+                API_NAME: values,
             },
         }
     )
@@ -32,12 +35,18 @@ def make_text(values, unit="°C", offset=0):
 
 @pytest.fixture
 def series():
-    """Invented consumption and temperature for 2024."""
+    """Invented consumption and weather for 2024."""
     index = pd.date_range("2024-01-01", "2024-12-31 23:00", freq="h", tz="UTC")
     random = np.random.default_rng(42)
     consumption = pd.Series(1500 + random.normal(0, 20, len(index)), index=index)
-    temperature = pd.Series(8 + random.normal(0, 3, len(index)), index=index)
-    return consumption, temperature
+    forecasts = pd.DataFrame(
+        {
+            "temperature": 8 + random.normal(0, 3, len(index)),
+            "wind": 15 + random.normal(0, 3, len(index)),
+        },
+        index=index,
+    )
+    return consumption, forecasts
 
 
 def test_every_forecast_is_published_before_the_issue_time():
@@ -48,14 +57,17 @@ def test_every_forecast_is_published_before_the_issue_time():
 
 
 def test_request_uses_the_48_hour_forecast_and_stops_at_tomorrow():
-    params = weather.build_params(2026, today=date(2026, 12, 28))
-    assert params["hourly"].endswith("previous_day2")
-    assert params["end_date"] == "2026-12-29"
-    assert weather.build_params(2024, date(2026, 12, 28))["start_date"] == "2024-02-05"
+    today = date(2026, 12, 28)
+    for name in weather.VARIABLES:
+        params = weather.build_params(name, 2026, today)
+        assert params["hourly"].endswith("previous_day2")
+        assert params["end_date"] == "2026-12-29"
+        first_year = weather.build_params(name, 2024, today)
+        assert first_year["start_date"] == "2024-02-05"
 
 
 def test_missing_values_stay_missing():
-    series = weather.parse_temperature(make_text([1.5, None]))
+    series = weather.parse(make_text([1.5, None]), "temperature")
     assert series.iloc[0] == 1.5
     assert np.isnan(series.iloc[1])
     assert str(series.index.tz) == "UTC"
@@ -72,7 +84,7 @@ def test_missing_values_stay_missing():
 )
 def test_unusable_responses_are_rejected(text):
     with pytest.raises(DownloadError):
-        weather.parse_temperature(text)
+        weather.parse(text, "temperature")
 
 
 def test_complete_year_is_not_downloaded_again(tmp_path, monkeypatch):
@@ -81,27 +93,28 @@ def test_complete_year_is_not_downloaded_again(tmp_path, monkeypatch):
 
     (tmp_path / "temperature_DK2_2024.json").write_text(make_text([1.0, 2.0]))
     monkeypatch.setattr(weather, "request_text", no_request)
-    weather.download_year(2024, date(2026, 12, 28), tmp_path)
+    weather.download_year("temperature", 2024, date(2026, 12, 28), tmp_path)
 
 
 @pytest.mark.parametrize("day", ["2024-05-10", "2024-03-31", "2024-10-27"])
-def test_features_ignore_temperatures_after_the_target_day(series, day):
-    consumption, temperature = series
+def test_features_ignore_weather_after_the_target_day(series, day):
+    consumption, forecasts = series
     hours = hours_of_day(pd.Timestamp(day))
-    changed = temperature.copy()
+    changed = forecasts.copy()
     changed.loc[changed.index > hours[-1]] = 99.0
+    assert (changed != forecasts).any().all()
     pd.testing.assert_frame_equal(
-        build_features(consumption, hours, temperature),
+        build_features(consumption, hours, forecasts),
         build_features(consumption, hours, changed),
     )
 
 
 def test_training_and_forecast_rows_are_identical(series):
-    consumption, temperature = series
+    consumption, forecasts = series
     day = pd.Timestamp("2024-06-10")
     hours = hours_of_day(day)
     cut = last_known_hour(day)
-    in_training = build_features(consumption, consumption.index, temperature)
+    in_training = build_features(consumption, consumption.index, forecasts)
     recent = consumption.loc[cut - HISTORY_NEEDED : cut]
-    alone = build_features(recent, hours, temperature)
+    alone = build_features(recent, hours, forecasts)
     pd.testing.assert_frame_equal(in_training.loc[hours], alone)

@@ -3,7 +3,7 @@ CLAUDE.md
 .claude/
 
 # Personal practice files
-exercises/*
+exercises/
 
 # Data (re-created by the pipeline)
 data/raw/

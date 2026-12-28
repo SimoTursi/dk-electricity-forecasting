@@ -26,12 +26,19 @@ from src.validation import (
     score,
     walk_forward,
 )
-from src.weather import load_temperature
+from src.weather import load_weather
 
 REPORT_DIR = Path("reports")
 FORECAST_DIR = Path("data/processed")
 BASELINE = "seasonal_naive"
-MODELS = (BASELINE, "lightgbm", "prophet", "sarima", "lightgbm_temp")
+MODELS = (
+    BASELINE,
+    "lightgbm",
+    "prophet",
+    "sarima",
+    "lightgbm_temp",  # with temperature forecasts
+    "lightgbm_weather",  # with temperature and wind forecasts: the final model
+)
 WORKERS = 3  # low, to stay within 8 GB of RAM
 
 
@@ -40,7 +47,9 @@ def new_forecaster(name: str) -> Model:
     if name == "lightgbm":
         return LightGBMForecaster()
     if name == "lightgbm_temp":
-        return LightGBMForecaster(load_temperature())
+        return LightGBMForecaster(load_weather()[["temperature"]])
+    if name == "lightgbm_weather":
+        return LightGBMForecaster(load_weather())
     if name == "prophet":
         return ProphetForecaster()
     if name == "sarima":
