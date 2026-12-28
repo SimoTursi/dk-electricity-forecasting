@@ -11,7 +11,7 @@ COLORS = {"actual": INK, "forecast": PETROL, "baseline": GREY}
 SERIES = {
     "actual": "Actual",
     "forecast": "Forecast",
-    "baseline": "Week before",
+    "baseline": "Baseline",
 }
 
 
@@ -156,7 +156,7 @@ def error_chart(days: pd.DataFrame, chosen: str) -> alt.LayerChart:
     tooltip = [
         alt.Tooltip("label:N", title="Day"),
         alt.Tooltip("model_error:Q", title="Forecast error", format=".0f"),
-        alt.Tooltip("baseline_error:Q", title="Week-before error", format=".0f"),
+        alt.Tooltip("baseline_error:Q", title="Baseline error", format=".0f"),
     ]
     pick = alt.selection_point(name="pick", fields=["day"], on="click", empty=False)
     bars = (
@@ -186,46 +186,66 @@ def error_chart(days: pd.DataFrame, chosen: str) -> alt.LayerChart:
     return style(alt.layer(bars, ticks, columns).properties(height=ERROR_HEIGHT))
 
 
-def live_chart(scores: pd.DataFrame) -> alt.LayerChart:
-    """Draw the error of each live forecast. Provisional days are pale."""
-    table = scores.assign(
-        label=scores["day"].dt.strftime("%-d %b %y"),
-        full=scores["day"].dt.strftime("%a %-d %B %Y"),
-        in_time=scores["before_bids_close"].map({True: "yes", False: "no"}),
-    )
-    # Leave room for at least two weeks, or the first bars would fill the whole width
-    slots = pd.date_range(
-        scores["day"].min(),
-        max(scores["day"].max(), scores["day"].min() + pd.Timedelta(days=13)),
-    )
-    labels = slots.strftime("%-d %b %y").tolist()
+def live_chart(
+    scores: pd.DataFrame, replayed: pd.DataFrame, first_live: pd.Timestamp
+) -> alt.LayerChart:
+    """Draw the error of each day: replayed days in grey, live days in colour.
+
+    Live days are pale while the actual demand is provisional.
+    """
+    table = replayed.assign(kind="Replayed later, not live")
+    if len(scores):
+        live = scores.assign(kind="Live, saved in advance")
+        table = pd.concat([table, live])
+    table["label"] = table["day"].dt.strftime("%-d %b %y")
+    table["full"] = table["day"].dt.strftime("%a %-d %B %Y")
+    # Leave room for the first live days
+    last = max(table["day"].max(), first_live + pd.Timedelta(days=6))
+    labels = pd.date_range(table["day"].min(), last).strftime("%-d %b %y").tolist()
     x = alt.X(
         "label:O",
         scale=alt.Scale(domain=labels, paddingInner=0.25),
-        axis=alt.Axis(title=None, labelAngle=0, labelOverlap=True),
+        axis=alt.Axis(
+            title=None,
+            labelAngle=0,
+            labelOverlap=True,
+            labelExpr="slice(datum.label, 0, -3)",  # hide the year
+        ),
     )
     tooltip = [
         alt.Tooltip("full:N", title="Day"),
+        alt.Tooltip("kind:N", title="Forecast"),
         alt.Tooltip("model_error:Q", title="Forecast error", format=".0f"),
-        alt.Tooltip("baseline_error:Q", title="Week-before error", format=".0f"),
+        alt.Tooltip("baseline_error:Q", title="Baseline error", format=".0f"),
         alt.Tooltip("status:N", title="Actual demand"),
-        alt.Tooltip("in_time:N", title="Made before 12:00"),
     ]
+    color = alt.condition(
+        alt.datum.kind == "Live, saved in advance", alt.value(PETROL), alt.value(GREY)
+    )
     bars = (
         alt.Chart(table)
-        .mark_bar(color=PETROL, stroke=PETROL)
+        .mark_bar()
         .encode(
             x=x,
             y=alt.Y("model_error:Q", title="Average error, MWh"),
+            fill=color,
+            stroke=color,
             fillOpacity=alt.condition(
-                alt.datum.status == "revised", alt.value(1), alt.value(0.2)
+                alt.datum.status == "revised", alt.value(1), alt.value(0.25)
             ),
             tooltip=tooltip,
         )
     )
     ticks = (
         alt.Chart(table)
-        .mark_tick(color=GREY, thickness=2)
+        .mark_tick(color=MUTED, thickness=2)
         .encode(x=x, y="baseline_error:Q", tooltip=tooltip)
     )
-    return style(alt.layer(bars, ticks).properties(height=ERROR_HEIGHT))
+    start = alt.Chart(pd.DataFrame({"label": [f"{first_live:%-d %b %y}"]}))
+    edge = alt.X("label:O", scale=alt.Scale(domain=labels), bandPosition=0)
+    line = start.mark_rule(color=INK, xOffset=-3).encode(x=edge)
+    note = start.mark_text(
+        text="Live", align="left", dx=4, color=INK, font=FONT, fontSize=13
+    ).encode(x=edge, y=alt.value(6))
+    layers = alt.layer(bars, ticks, line, note)
+    return style(layers.properties(height=ERROR_HEIGHT))

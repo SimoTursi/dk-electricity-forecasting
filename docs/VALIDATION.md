@@ -144,7 +144,8 @@ give the same numbers.
   January 2025 to 19 December 2026 the ratio stayed between 91% and 128%.
 - On 2026-12-28 the ratio was 84%, and one hour was reported at 622 MWh, against a minimum of
   about 1,265 MWh in the same week of the three previous years. The values are provisional and
-  may be wrong. They are not corrected by hand: the forecast is shown with a warning.
+  may be wrong. They are not corrected by hand: the forecast is
+  marked in the log (`unusual_data`). The dashboard does not show this mark.
 
 ### Daily log
 A scheduled GitHub Actions job runs the same steps every day (`make daily`) and saves the forecast in
@@ -155,6 +156,24 @@ the branch `forecast-log`. Saved forecasts are never changed.
 - Forecasts made after 12:00, when bids close, stay in the average and are marked.
 - On 2026-12-28 the log had one forecast, for 29 December, and no scored day. That run was started by
   hand and finished after 12:00.
+
+### Replayed days
+`make replay` forecasts 9 to 27 December 2026, between the final test and the first live forecast. The
+forecasts were made on 28 December, with the data cut at 10:00 on the day before. They are not live, and
+the dashboard keeps them out of the live accuracy. Two other numbers, for provisional and for
+final demand values, include both kinds of days and say how many there are of each. The model was not changed because of them.
+
+| Days | Model MAE (MWh, % of mean load) | Baseline MAE (MWh, % of mean load) |
+|---|---|---|
+| All 19 days | 200.5 (10.4%) | 310.8 (16.0%) |
+| 9 to 20 December (12 days) | 71.6 (3.4%) | 150.3 (7.0%) |
+| 21 to 27 December (7 days) | 421.6 (26.3%) | 586.1 (36.6%) |
+
+The split was made after seeing the results, to describe the jump. The demand values are all
+provisional, and those from 21 December look wrong: the lowest hour is 622 MWh, against 1,265 to 1,416
+in the same days of the three previous years. In the same days of 2025 the daily error of the model was
+between 49 and 103 MWh. This points to the data, but it is not proven: the days will be scored
+again when the values are revised.
 
 ## Metrics
 - **MAE**: average error in MWh, ignoring its sign.

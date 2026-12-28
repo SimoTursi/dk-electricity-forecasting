@@ -7,7 +7,8 @@ last week".
 
 ![Dashboard: forecast and actual demand on 11 October 2026, and the error on all 99 test days](docs/images/dashboard.png)
 
-*The dashboard on 11 October 2026, the test day with the error closest to the average.*
+*The "test results" tab of the dashboard, on 11 October 2026: the test day with the error closest to
+the average.*
 
 ## The business problem
 *New to the topic? Read the [one-page summary](docs/SUMMARY.md), written without technical terms.*
@@ -26,8 +27,23 @@ A [scheduled job](#the-daily-automatic-forecast) makes it every day, without man
 shows:
 - how much electricity Eastern Denmark is expected to use, hour by hour, and when the peak comes;
 - how far the forecast is usually from the real value;
-- a warning when the latest demand data looks wrong;
 - how the saved daily forecasts compare with the actual demand, once it is published.
+
+### The dashboard
+It has three tabs, so that live forecasts and test results are never confused.
+
+**1. Live:** the forecast for tomorrow, and the record of the daily forecasts. The grey bars were
+replayed later and are not live ([why](#the-daily-automatic-forecast)).
+
+![Live tab: forecast for 29 December 2026, about 41.9 GWh, and the error of the days before, marked as not live](docs/images/dashboard_live.png)
+
+*The live tab on 28 December 2026, when the first forecast was saved.*
+
+**2. Why trust it:** the results on the 99 test days, in the image at the top of this page.
+
+**3. How it works and limits:** how to read the page, the method, and when not to rely on it.
+
+![Guide tab: the difference between live, replayed and test forecasts, how the model works, and its limits](docs/images/dashboard_guide.png)
 
 ## The results
 
@@ -146,6 +162,11 @@ an old forecast as tomorrow's.
 **No live accuracy yet.** The first forecast was saved on 28 December 2026, in a run started by hand
 to try the job. Demand values are revised after about three weeks, and only revised days will count.
 The 3.4% above comes from the final test, which replays the past.
+
+The dashboard also shows 9 to 27 December 2026, clearly marked as **replayed later, not live**. On
+these 19 days the average error was 201 MWh (10.4% of demand), against 311 MWh (16.0%) for the
+baseline. It was much higher from 21 December, when the reported demand is unusually low. Those
+values are provisional and may be corrected ([details](docs/VALIDATION.md#replayed-days)).
 
 ## Run it
 Requires Python 3.11.

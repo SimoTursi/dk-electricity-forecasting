@@ -1,4 +1,4 @@
-.PHONY: all setup download clean-data evaluate final-test notebooks figures forecast daily live-log app lint format test
+.PHONY: all setup download clean-data evaluate final-test replay notebooks figures forecast daily live-log app lint format test
 
 PYTHON := .venv/bin/python
 
@@ -31,6 +31,11 @@ evaluate:
 # Score the final model on the final test period (the model must not change after this)
 final-test:
 	$(PYTHON) -m src.final_test
+
+# Replay 9-27 December 2026, before the first live forecast. Run it again when Energinet
+# has revised the demand of those days
+replay: download clean-data
+	$(PYTHON) -m src.replay
 
 # Draw the README charts from the saved results
 figures:

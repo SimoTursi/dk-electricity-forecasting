@@ -8,6 +8,7 @@ gatherUsageStats = false
 toolbarMode = "minimal"
 
 [theme]
+metricValueFontSize = "1.6rem"
 base = "light"
 primaryColor = "#007f91"
 backgroundColor = "#ffffff"

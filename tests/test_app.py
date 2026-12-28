@@ -17,9 +17,13 @@ from summary import (
     describe_day,
     describe_live,
     describe_next_day,
+    describe_replayed,
+    describe_results,
+    load_compared_hours,
     load_hours,
     load_live,
     load_next_day,
+    load_replayed,
     summarise_days,
 )
 
@@ -88,8 +92,6 @@ def test_next_day_forecast_is_described_and_can_be_missing(tmp_path):
     saved = {
         "day": "2026-12-29",
         "created_at": "2026-12-28T11:40+01:00",
-        "level_ratio": 0.84,
-        "unusual_data": True,
         "hours": rows,
     }
     path.write_text(json.dumps(saved))
@@ -98,7 +100,6 @@ def test_next_day_forecast_is_described_and_can_be_missing(tmp_path):
     assert text["title"] == "Tomorrow, Tuesday 29 December"
     assert "36.3 GWh" in text["total"]
     assert "23:00" in text["peak"]
-    assert "84%" in text["warning"]
     # The day after, the same file must not be called "tomorrow"
     old = describe_next_day(hours, details, today=date(2026, 12, 29))
     assert old["title"].startswith("Latest forecast")
@@ -132,6 +133,9 @@ def write_live_log(folder, statuses):
         }
     )
     scores.to_csv(folder / "scores.csv", index=False)
+    actuals = pd.DataFrame({"time_utc": [row["time_utc"] for row in rows]})
+    actuals = actuals.assign(actual=1800.0, version="Initial")
+    actuals.to_csv(folder / "actuals.csv", index=False)
 
 
 def test_live_accuracy_uses_only_revised_days(tmp_path):
@@ -170,4 +174,61 @@ def test_page_opens_with_a_live_log(tmp_path, monkeypatch, statuses):
     monkeypatch.setattr(summary, "LIVE_DIR", tmp_path)
     app = AppTest.from_file(str(APP_DIR / "streamlit_app.py"), default_timeout=30).run()
     assert not app.exception
-    assert "Daily forecasts so far" in [item.value for item in app.header]
+    assert "2. Daily forecasts so far" in [item.value for item in app.header]
+    app.session_state["live_view"] = "Demand on one day"
+    app.run()
+    assert not app.exception
+    days = app.selectbox(key="live_day").options
+    assert len(days) == 19 + len(statuses)
+    assert "9 December 2026, replayed later" in days[-1]
+    assert days[0].endswith("live" if statuses else "replayed later")
+
+
+def test_replayed_days_are_complete_and_never_called_live():
+    replayed = load_replayed()
+    days = pd.date_range("2026-12-09", "2026-12-27")
+    assert replayed["day"].tolist() == days.tolist()
+    text = describe_replayed(replayed)
+    assert "not live: 9 December to 27 December was forecast later" in text
+
+
+def test_replayed_days_do_not_enter_the_live_results(tmp_path):
+    write_live_log(tmp_path, ["revised"])
+    forecasts, scores = load_live(tmp_path)
+    assert forecasts["day"].min() > "2026-12-27"
+    assert "over 1 day." in describe_live(forecasts, scores)["headline"]
+
+
+def test_hours_and_scores_of_the_compared_days_agree(tmp_path):
+    write_live_log(tmp_path, ["revised"])
+    hours = load_compared_hours(*load_live(tmp_path), tmp_path)
+    replayed = load_replayed().set_index("day")["model_error"]
+    by_day = hours[~hours["live"]].groupby("date")["model_error"].mean()
+    assert by_day.tolist() == pytest.approx(replayed.tolist(), abs=0.1)
+    live = hours[hours["live"]]
+    assert len(live) == 24  # the second forecast has no score yet
+    assert live["model_error"].eq(100).all()
+
+
+def test_provisional_and_final_results_stay_apart(tmp_path):
+    write_live_log(tmp_path, ["revised", "provisional"])  # errors: 100 and 900
+    _, scores = load_live(tmp_path)
+    replayed = pd.DataFrame(
+        {"status": ["provisional"], "model_error": [300.0], "baseline_error": [350.0]}
+    ).assign(mean_load=2000.0)
+    final = describe_results(scores, replayed, "revised")
+    assert final["value"] == "100 MWh"
+    assert "1 day: 0 replayed, 1 live" in final["note"]
+    provisional = describe_results(scores, replayed, "provisional")
+    assert provisional["value"] == "600 MWh"
+    assert "2 days: 1 replayed, 1 live. Baseline: 250 MWh, 12.5%" in provisional["note"]
+    assert "30.0% of demand" in provisional["note"]
+    assert describe_results(scores.iloc[:0], replayed, "revised")["value"] == "–"
+
+
+def test_live_and_test_sections_are_in_different_tabs(tmp_path, monkeypatch):
+    write_live_log(tmp_path, [])
+    monkeypatch.setattr(summary, "LIVE_DIR", tmp_path)
+    app = AppTest.from_file(str(APP_DIR / "streamlit_app.py"), default_timeout=30).run()
+    numbers = [sorted(item.value[0] for item in tab.header) for tab in app.tabs]
+    assert numbers == [["1", "2"], ["3", "4"], ["5", "6", "7"]]

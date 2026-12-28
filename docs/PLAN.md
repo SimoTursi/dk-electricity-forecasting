@@ -34,7 +34,7 @@ forecast than the simple rule "same hour as last week"?
 
 | Risk | How it is handled |
 |---|---|
-| Recent demand values are provisional and can be wrong | A check compares the last week with the year before, and the dashboard shows a warning |
+| Recent demand values are provisional and can be wrong | A check compares the last week with the year before, and unusual days are marked in the forecast log |
 | A complex model is not better than the simple rule | Every model is scored against the baseline |
 | Information from the future enters the model | The data is cut before the model sees it, and tests check this |
 | Missing hours and clock changes | Times are stored in UTC, gaps stay visible, and tests cover both clock changes |

@@ -8,6 +8,8 @@ import pandas as pd
 
 TIMEZONE = "Europe/Copenhagen"
 DATA_PATH = Path(__file__).parents[1] / "reports" / "final_test_hourly.csv"
+REPLAY_PATH = Path(__file__).parents[1] / "reports" / "replayed_days.csv"
+REPLAY_HOURS_PATH = REPLAY_PATH.with_name("replayed_hourly.csv")
 LIVE_DIR = Path(__file__).parents[1] / "data" / "live"
 NEXT_DAY_PATH = Path(__file__).parents[1] / "data" / "processed" / "next_day.json"
 
@@ -25,7 +27,12 @@ def add_clock(hours: pd.DataFrame) -> pd.DataFrame:
 
 def load_hours(path: Path = DATA_PATH) -> pd.DataFrame:
     """Load actual consumption, forecast and baseline, one row per hour."""
-    hours = add_clock(pd.read_csv(path, parse_dates=["time_utc"]))
+    return add_errors(pd.read_csv(path, parse_dates=["time_utc"]))
+
+
+def add_errors(hours: pd.DataFrame) -> pd.DataFrame:
+    """Add the Danish time and the size of both errors."""
+    hours = add_clock(hours)
     hours["model_error"] = (hours["forecast"] - hours["actual"]).abs()
     hours["baseline_error"] = (hours["baseline"] - hours["actual"]).abs()
     return hours
@@ -53,8 +60,7 @@ def load_next_day(
         found.append((hours, details))
     if forecasts is not None:
         hours = forecasts[forecasts["day"] == forecasts["day"].max()]
-        columns = ["day", "created_at", "level_ratio", "unusual_data"]
-        details = hours[columns].iloc[0].to_dict()
+        details = hours[["day", "created_at"]].iloc[0].to_dict()
         found.append((hours[["time_utc", "forecast", "baseline"]], details))
     if not found:
         return None
@@ -72,12 +78,12 @@ def describe_live(forecasts: pd.DataFrame, scores: pd.DataFrame) -> dict[str, st
     waiting = len(scores) - len(revised)
     if len(revised):
         error, baseline = revised[["model_error", "baseline_error"]].mean()
-        share = error / revised["mean_load"].mean()
+        load = revised["mean_load"].mean()
         headline = (
-            f"Off by {error:.1f} MWh an hour, {share:.1%} of demand, "
+            f"Off by {error:.1f} MWh an hour, {error / load:.1%} of demand, "
             f"over {count(len(revised), 'day')}."
         )
-        detail = f"Copying the week before was off by {baseline:.1f}."
+        detail = f"The baseline was off by {baseline:.1f} MWh, {baseline / load:.1%}."
     else:
         headline = f"{count(saved, 'forecast')} saved, no final result yet."
         detail = "Demand figures take about three weeks to be revised."
@@ -87,6 +93,64 @@ def describe_live(forecasts: pd.DataFrame, scores: pd.DataFrame) -> dict[str, st
     if late:
         detail += f" {count(late, 'forecast')} came after bids closed at 12:00."
     return {"since": since, "headline": headline, "detail": detail}
+
+
+def load_replayed(path: Path = REPLAY_PATH) -> pd.DataFrame:
+    """Load the days before the first live forecast. They were forecast afterwards."""
+    return pd.read_csv(path, parse_dates=["day"])
+
+
+def load_compared_hours(
+    forecasts: pd.DataFrame, scores: pd.DataFrame, folder: Path | None = None
+) -> pd.DataFrame:
+    """Load the hours of the replayed days, and of the live days that have a score."""
+    replayed = pd.read_csv(REPLAY_HOURS_PATH, parse_dates=["time_utc"])
+    parts = [replayed.assign(live=False)]
+    if len(scores):
+        path = (folder or LIVE_DIR) / "actuals.csv"
+        actuals = pd.read_csv(path, parse_dates=["time_utc"])
+        scored = forecasts["day"].isin(scores["day"].dt.strftime("%Y-%m-%d"))
+        hours = forecasts[scored].merge(actuals, on="time_utc")
+        columns = ["time_utc", "actual", "forecast", "baseline"]
+        parts.append(hours[columns].assign(live=True))
+    return add_errors(pd.concat(parts, ignore_index=True))
+
+
+def describe_results(
+    scores: pd.DataFrame, replayed: pd.DataFrame, status: str
+) -> dict[str, str]:
+    """Average error of the days with this kind of demand data, live and replayed."""
+    live = scores[scores["status"] == status]
+    again = replayed[replayed["status"] == status]
+    number = len(live) + len(again)
+    if number == 0:
+        return {"value": "–", "note": "No days yet."}
+    # Sums and not a table of all days: joining an empty table changes its types
+    columns = ["model_error", "baseline_error", "mean_load"]
+    error, baseline, load = (live[columns].sum() + again[columns].sum()) / number
+    return {
+        "value": f"{error:.0f} MWh",
+        "note": (
+            f"**{error / load:.1%} of demand.** Average error over "
+            f"{count(number, 'day')}: {len(again)} replayed, {len(live)} live. "
+            f"Baseline: {baseline:.0f} MWh, {baseline / load:.1%}."
+        ),
+    }
+
+
+def describe_replayed(replayed: pd.DataFrame) -> str:
+    """Describe the replayed days, always apart from the live ones."""
+    first, last = replayed["day"].min(), replayed["day"].max()
+    text = (
+        f"The grey bars are not live: {first.day} {first:%B} to {last.day} {last:%B} was "
+        "forecast later, using only what was known at 10:00 the day before."
+    )
+    if (replayed["status"] == "provisional").any():
+        text += (
+            " Demand reported from 21 December is unusually low. It is provisional and may "
+            "be corrected, so these errors may change."
+        )
+    return text
 
 
 def count(number: int, name: str) -> str:
@@ -111,11 +175,6 @@ def describe_next_day(
             f"with about {peak['forecast']:,.0f} MWh."
         ),
         "created": f"Made on {created.day} {created:%B} at {created:%H:%M}, Danish time.",
-        "warning": (
-            "Demand in the last week was reported at "
-            f"{details['level_ratio']:.0%} of the same week a year before. The provisional "
-            "data may be wrong, so the real demand could be well outside the shaded range."
-        ),
     }
 
 
@@ -142,8 +201,9 @@ def describe_day(day: pd.DataFrame) -> dict[str, str]:
         ),
         "total": (
             f"Eastern Denmark used {used:.1f} GWh that day and the forecast said "
-            f"{expected:.1f}. It was {verdict} copying the same day of the week before, "
-            f"which was off by {baseline:.0f} MWh an hour."
+            f"{expected:.1f}. It was {verdict} the baseline, "
+            f"which was off by {baseline:.0f} MWh an hour, or "
+            f"{baseline / day['actual'].mean():.1%}."
         ),
         "peak": (
             f"Demand peaked at {peak['clock']} with {peak['actual']:,.0f} MWh. "
