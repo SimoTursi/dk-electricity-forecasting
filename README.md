@@ -22,4 +22,7 @@ make setup
 ## Data
 Source: Energinet (www.energidataservice.dk), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+[Weather data by Open-Meteo.com](https://open-meteo.com/) (ECMWF model), CC BY 4.0.
+
 See the [data note](docs/DATA.md).

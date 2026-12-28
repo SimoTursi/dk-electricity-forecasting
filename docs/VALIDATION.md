@@ -73,9 +73,27 @@ Validation MAE is 79.3 MWh. The design was chosen on a few months, not on the fu
 | + holidays, 5 weeks | - | 91.1 | - |
 | + different rhythm on days off, 5 weeks | 105.3 | 80.3 | 58.5 |
 
+## LightGBM with temperature
+Same model, with three more inputs: forecast temperature of the hour, average of the Danish
+day, and difference between that average and the last known week. Temperatures were forecast
+48 hours before each hour, so they were known at issue time (see `docs/DATA.md`).
+
+| Version | MAE (MWh) |
+|---|---|
+| Without temperature | 79.9 |
+| Only the temperature of the hour | 75.0 |
+| All three inputs | 71.3 |
+| Without temperature, trained from February 2024 | 81.7 |
+| All three inputs, trained from February 2024 | 72.6 |
+
+There are no temperature forecasts before 5 February 2024. The last two rows show that this
+gap does not explain the improvement. The three inputs were fixed before seeing the results.
+
 ## Comparison
-See `notebooks/02_models.ipynb`. LightGBM and SARIMA are tied, and the simple average of the
-two has the lowest validation error (75.0 MWh).
+See `notebooks/02_models.ipynb`. Without temperature, LightGBM and SARIMA are tied and their
+simple average is better than both (75.0 MWh). With temperature, LightGBM alone reaches
+71.3 MWh and the average with SARIMA 70.1 MWh: the gap is too small to be sure of it, so
+LightGBM with temperature is the candidate for the final forecast.
 
 Prophet is not a candidate for the final forecast: it has the highest error of the three
 models, and adding it to the average does not lower the error (still 75.0 MWh). Its code,
@@ -92,6 +110,7 @@ tests and results stay in the project as part of the comparison.
   API, on 2026-12-27.
 - Past values are the revised ones. A live forecast would use provisional values, so real
   errors may be larger.
+- One point, Copenhagen, stands for the temperature of the whole of DK2.
 - The final test covers only September to early December, not a full year.
 - The exploration included monthly averages of the final test period, to check a method change.
   No model has been scored on it.

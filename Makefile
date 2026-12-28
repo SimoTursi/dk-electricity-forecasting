@@ -13,6 +13,7 @@ setup:
 # Download the raw data (slow the first time: the API limits requests)
 download:
 	$(PYTHON) -m src.download
+	$(PYTHON) -m src.weather
 
 # Build the clean DuckDB table from the raw data
 clean-data:

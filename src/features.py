@@ -17,7 +17,30 @@ DAY, WEEK = 24, 7 * 24
 HISTORY_NEEDED = pd.Timedelta(days=21)
 
 
-def build_features(history: pd.Series, hours: pd.DatetimeIndex) -> pd.DataFrame:
+def add_temperature(
+    features: pd.DataFrame, temperature: pd.Series, cuts: pd.DatetimeIndex
+) -> None:
+    """Add forecast temperatures: hour, whole day, and change from the last week.
+
+    `temperature` holds values forecast 48 hours ahead (see src/weather.py).
+    """
+    features["temp"] = temperature.reindex(features.index).to_numpy()
+    # Averages come from the full series, so they do not depend on the rows requested
+    temperature_dates = temperature.index.tz_convert(TIMEZONE).date
+    day_mean = temperature.groupby(temperature_dates).mean()
+    dates = features.index.tz_convert(TIMEZONE).date
+    features["temp_day"] = day_mean.reindex(dates).to_numpy()
+    # The model predicts the distance from last week's consumption, so what matters
+    # is how much colder or warmer the day is than that week
+    week_mean = temperature.rolling(WEEK, min_periods=WEEK // 2).mean()
+    features["temp_change"] = features["temp_day"] - week_mean.reindex(cuts).to_numpy()
+
+
+def build_features(
+    history: pd.Series,
+    hours: pd.DatetimeIndex,
+    temperature: pd.Series | None = None,
+) -> pd.DataFrame:
     """Return one row of features for each UTC hour to predict."""
     clock = hours.tz_convert(TIMEZONE)
     dates = clock.tz_localize(None).normalize()
@@ -55,4 +78,6 @@ def build_features(history: pd.Series, hours: pd.DatetimeIndex) -> pd.DataFrame:
     # How the last known day compares with the same hours one week before
     week_before = level_day.reindex(cuts - pd.Timedelta(hours=WEEK)).to_numpy()
     features["level_change"] = features["level_day"] - week_before
+    if temperature is not None:
+        add_temperature(features, temperature, cuts)
     return features

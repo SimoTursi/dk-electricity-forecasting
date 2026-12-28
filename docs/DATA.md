@@ -43,6 +43,20 @@ Day-ahead, Elspot and imbalance prices are excluded from this licence. We do not
 6. **Irregular recent values.** From about 2026-12-20 the `Initial` values lose part of their
    daily rhythm. The cause is unknown. Models should be scored on revised values only.
 
+## Temperature forecasts
+Checked on 2026-12-28.
+
+- Source: Open-Meteo [Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api),
+  weather model `ecmwf_ifs025` (ECMWF), one point in Copenhagen (55.68 N, 12.57 E).
+- Variable: `temperature_2m_previous_day2`, the value forecast 48 hours before each hour.
+  For the last hour of day D, that is the evening of day D-2, so it is known at 10:00 on D-1.
+  The 24-hour version (`previous_day1`) would leak the future for most hours.
+- Coverage: from 2024-02-05, no missing hours.
+- Licence: [CC BY 4.0](https://open-meteo.com/en/licence). The free API is for
+  **non-commercial use only**.
+  Credit line: "[Weather data by Open-Meteo.com](https://open-meteo.com/)".
+- DMI was not used: its documentation says that its API keeps only the last 48 hours.
+
 ## Forecast time
 The forecast for day D is issued at 10:00 Danish time on day D-1. At that moment most of
 day D-1 is still unknown, so a 24-hour lag would leak future data for most hours.

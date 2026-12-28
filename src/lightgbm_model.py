@@ -24,16 +24,20 @@ PARAMS = {
 
 
 class LightGBMForecaster:
-    """Trained again at the start of every month, with all the data known by then."""
+    """Trained again at the start of every month, with all the data known by then.
 
-    def __init__(self) -> None:
+    `temperature` is optional: forecasts made 48 hours ahead (see src/weather.py).
+    """
+
+    def __init__(self, temperature: pd.Series | None = None) -> None:
+        self.temperature = temperature
         self.trained_for: tuple[int, int] | None = None
         self.model: lgb.LGBMRegressor | None = None
 
     def _train(self, history: pd.Series) -> None:
         # The first weeks have no complete look-back, so they are not used
         rows = history.loc[history.index[0] + HISTORY_NEEDED :].dropna()
-        features = build_features(history, rows.index)
+        features = build_features(history, rows.index, self.temperature)
         # Trees cannot predict values above those seen in training, and consumption is
         # growing. So the model learns the distance from the recent level instead.
         target = rows - features["level_week"]
@@ -49,6 +53,6 @@ class LightGBMForecaster:
             self.trained_for = month
 
         recent = history.loc[history.index[-1] - HISTORY_NEEDED :]
-        features = build_features(recent, hours)
+        features = build_features(recent, hours, self.temperature)
         predicted = self.model.predict(features) + features["level_week"]
         return pd.Series(predicted, index=hours)

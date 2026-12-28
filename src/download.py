@@ -49,14 +49,12 @@ def rate_limit_wait(message: str) -> int:
     return int(match.group(1)) + 1 if match else DEFAULT_WAIT_SECONDS
 
 
-def fetch(year: int) -> str:
-    """Request one year, retrying after rate limits and temporary errors."""
+def request_text(url: str, params: dict[str, str], label: str) -> str:
+    """Call an API, retrying after rate limits and temporary errors."""
     problem = ""
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
-            response = requests.get(
-                API_URL, params=build_params(year), timeout=TIMEOUT_SECONDS
-            )
+            response = requests.get(url, params=params, timeout=TIMEOUT_SECONDS)
         except (requests.ConnectionError, requests.Timeout) as error:
             problem = f"network problem ({type(error).__name__})"
             wait = SERVER_ERROR_WAIT_SECONDS * attempt
@@ -70,12 +68,25 @@ def fetch(year: int) -> str:
                 wait = SERVER_ERROR_WAIT_SECONDS * attempt
             else:
                 # Other errors mean the request is wrong: retrying is useless
-                raise DownloadError(f"{year}: {problem}")
+                raise DownloadError(f"{label}: {problem}")
 
         if attempt < MAX_ATTEMPTS:
-            print(f"{year}: {problem.strip()} -> waiting {wait} s", flush=True)
+            print(f"{label}: {problem.strip()} -> waiting {wait} s", flush=True)
             time.sleep(wait)
-    raise DownloadError(f"{year}: failed after {MAX_ATTEMPTS} attempts. {problem}")
+    raise DownloadError(f"{label}: failed after {MAX_ATTEMPTS} attempts. {problem}")
+
+
+def fetch(year: int) -> str:
+    """Request one year of consumption."""
+    return request_text(API_URL, build_params(year), str(year))
+
+
+def save_text(text: str, path: Path) -> None:
+    """Write a file in one move, so an interruption never leaves half a file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(text)
+    temporary.replace(path)
 
 
 def parse_records(text: str, year: int) -> list[dict]:
@@ -121,11 +132,7 @@ def download_year(year: int, raw_dir: Path = RAW_DIR) -> None:
     text = fetch(year)
     records = parse_records(text, year)
 
-    # Write to a temporary file first, so an interruption never leaves half a file
-    raw_dir.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(text)
-    temporary.replace(path)
+    save_text(text, path)
     print(
         f"{year}: {len(records)} rows, "
         f"{records[0]['TimeUTC']} to {records[-1]['TimeUTC']} UTC -> {path}",
