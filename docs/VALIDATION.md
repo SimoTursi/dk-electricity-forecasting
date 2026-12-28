@@ -59,6 +59,24 @@ of each month.
 
 Without the level correction, Prophet is worse than the baseline (105.6).
 
+## SARIMA
+SARIMA(2,0,1)(0,1,1,24), trained on the last 5 weeks at the start of each month and updated
+every day with the new values. A weekly rhythm inside the model would last 168 hours and need
+too much memory, so weekdays, days off and holidays (treated as Sundays) are external inputs.
+
+Validation MAE is 79.3 MWh. The design was chosen on a few months, not on the full year:
+
+| Version | Feb 2026 | Apr 2026 | Jun 2026 |
+|---|---|---|---|
+| Difference from the previous week | 159.7 | - | 86.2 |
+| Weekday inputs, 8 weeks | 129.2 | - | 61.9 |
+| + holidays, 5 weeks | - | 91.1 | - |
+| + different rhythm on days off, 5 weeks | 105.3 | 80.3 | 58.5 |
+
+## Comparison
+See `notebooks/02_models.ipynb`. LightGBM and SARIMA are tied, and the simple average of the
+two has the lowest validation error (75.0 MWh).
+
 ## Metrics
 - **MAE**: average error in MWh, ignoring its sign.
 - **MAPE**: average error as a percentage of the actual value of each hour.

@@ -17,6 +17,7 @@ import pandas as pd
 from src.baseline import seasonal_naive
 from src.lightgbm_model import LightGBMForecaster
 from src.prophet_model import ProphetForecaster
+from src.sarima_model import SarimaForecaster
 from src.validation import (
     TIMEZONE,
     VALIDATION_PERIOD,
@@ -29,7 +30,7 @@ from src.validation import (
 REPORT_DIR = Path("reports")
 FORECAST_DIR = Path("data/processed")
 BASELINE = "seasonal_naive"
-MODELS = (BASELINE, "lightgbm", "prophet")
+MODELS = (BASELINE, "lightgbm", "prophet", "sarima")
 WORKERS = 3  # low, to stay within 8 GB of RAM
 
 
@@ -39,6 +40,8 @@ def new_forecaster(name: str) -> Model:
         return LightGBMForecaster()
     if name == "prophet":
         return ProphetForecaster()
+    if name == "sarima":
+        return SarimaForecaster()
     return seasonal_naive
 
 

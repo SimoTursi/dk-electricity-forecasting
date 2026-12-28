@@ -1,9 +1,9 @@
-.PHONY: all setup download clean-data eda evaluate lint format test
+.PHONY: all setup download clean-data evaluate notebooks lint format test
 
 PYTHON := .venv/bin/python
 
 # Run the whole project, after `make setup`
-all: download clean-data eda evaluate test
+all: download clean-data evaluate notebooks test
 
 # Create the virtual environment and install the pinned libraries
 setup:
@@ -18,9 +18,9 @@ download:
 clean-data:
 	$(PYTHON) -m src.clean
 
-# Run the exploration notebook and save its results inside it
-eda:
-	.venv/bin/jupyter-execute --inplace notebooks/01_eda.ipynb
+# Run the notebooks and save the results inside them (needs `make evaluate`)
+notebooks:
+	.venv/bin/jupyter-execute --inplace notebooks/01_eda.ipynb notebooks/02_models.ipynb
 
 # Score the models on the validation period
 evaluate:
