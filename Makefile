@@ -21,7 +21,8 @@ clean-data:
 
 # Run the notebooks and save the results inside them (needs `make evaluate`)
 notebooks:
-	.venv/bin/jupyter-execute --inplace notebooks/01_eda.ipynb notebooks/02_models.ipynb
+	.venv/bin/jupyter-execute --inplace notebooks/01_eda.ipynb notebooks/02_models.ipynb \
+		notebooks/03_error_analysis.ipynb
 
 # Score the models on the validation period
 evaluate:
