@@ -1,9 +1,9 @@
-.PHONY: all setup download clean-data evaluate final-test notebooks forecast app lint format test
+.PHONY: all setup download clean-data evaluate final-test notebooks figures forecast app lint format test
 
 PYTHON := .venv/bin/python
 
 # Run the whole project, after `make setup`
-all: download clean-data evaluate final-test notebooks test
+all: download clean-data evaluate final-test notebooks figures test
 
 # Create the virtual environment and install the pinned libraries
 setup:
@@ -31,6 +31,10 @@ evaluate:
 # Score the final model on the final test period (the model must not change after this)
 final-test:
 	$(PYTHON) -m src.final_test
+
+# Draw the README charts from the saved results
+figures:
+	$(PYTHON) -m src.figures
 
 # Forecast tomorrow with fresh data. Run it after 10:00 Danish time
 forecast: download clean-data
