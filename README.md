@@ -150,7 +150,7 @@ flowchart LR
 - **Idea, not tested:** forecast a high and a low value as well, to handle the peaks better.
 
 ### The daily automatic forecast
-A GitHub Actions job is scheduled every day after 10:00 Danish time. It:
+A GitHub Actions job tries every hour, and the first run after 10:00 Danish time makes the forecast. It:
 
 1. downloads the new demand and weather data, and checks them;
 2. forecasts the next day and saves the result before the actual demand is known;

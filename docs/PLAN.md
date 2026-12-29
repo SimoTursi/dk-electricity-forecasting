@@ -38,5 +38,5 @@ forecast than the simple rule "same hour as last week"?
 | A complex model is not better than the simple rule | Every model is scored against the baseline |
 | Information from the future enters the model | The data is cut before the model sees it, and tests check this |
 | Missing hours and clock changes | Times are stored in UTC, gaps stay visible, and tests cover both clock changes |
-| GitHub starts a scheduled run late or skips it | Several attempts a day, and forecasts made after bids close at 12:00 are marked |
+| GitHub starts a scheduled run late or skips it | One attempt every hour, and forecasts made after bids close at 12:00 are marked |
 | The data services change or limit requests | Downloads retry, check the response, and stop with a clear message |

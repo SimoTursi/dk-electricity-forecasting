@@ -3,13 +3,10 @@ name: Daily forecast
 
 on:
   schedule:
-    # Times are in UTC. GitHub can start late or skip a run, so there are several attempts:
-    # the first one after 10:00 Danish time saves the forecast, the others stop at once.
-    - cron: "7 8 * * *" # 10:07 in summer. In winter it is 09:07: too early, it stops
-    - cron: "7 9 * * *" # 10:07 in winter
-    - cron: "37 9 * * *"
-    - cron: "37 11 * * *"
-    - cron: "37 15 * * *"
+    # GitHub can start hours late or skip a run, so there is one attempt every hour, also at
+    # night. The first one that starts after 10:00 Danish time saves the forecast. The others
+    # stop at once: too early, or the forecast is already there.
+    - cron: "7 * * * *"
   workflow_dispatch: # adds a button to start it by hand
 
 permissions:
