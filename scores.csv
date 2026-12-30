@@ -1,1 +1,2 @@
 day,mean_load,model_error,baseline_error,status,unusual_data,before_bids_close
+2026-12-29,1809.0,84.6,267.8,provisional,True,False
