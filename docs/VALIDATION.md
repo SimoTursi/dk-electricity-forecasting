@@ -148,7 +148,7 @@ give the same numbers.
   marked in the log (`unusual_data`). The dashboard does not show this mark.
 
 ### Daily log
-A scheduled GitHub Actions job runs the same steps every day (`make daily`) and saves the forecast in
+A GitHub Actions job, started by an external timer, runs the same steps every day (`make daily`) and saves the forecast in
 the branch `forecast-log`. Saved forecasts are never changed.
 
 - A day is scored when its actual demand is published. The score is `provisional` until Energinet
